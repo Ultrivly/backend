@@ -38,6 +38,49 @@ macro_rules! portal_select {
     };
 }
 
+pub async fn count(conn: &mut PgConnection, user_id: Uuid) -> ServiceResult<i64> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM cases c
+         JOIN contacts ct ON ct.id = c.requester_contact_id
+         WHERE ct.user_id = $1 AND c.deleted_at IS NULL",
+    )
+    .bind(user_id)
+    .fetch_one(conn)
+    .await?;
+    Ok(count)
+}
+
+pub async fn has_open(conn: &mut PgConnection, user_id: Uuid) -> ServiceResult<bool> {
+    let has_open: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+            SELECT 1 FROM cases c
+            JOIN contacts ct ON ct.id = c.requester_contact_id
+            JOIN case_statuses s ON s.id = c.status_id
+            WHERE ct.user_id = $1 AND c.deleted_at IS NULL AND s.category != 'closed'
+        )",
+    )
+    .bind(user_id)
+    .fetch_one(conn)
+    .await?;
+    Ok(has_open)
+}
+
+pub async fn get_case(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    case_id: Uuid,
+) -> ServiceResult<PortalCase> {
+    own_case(conn, user_id, case_id, false).await
+}
+
+pub async fn get_case_with_lock(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    case_id: Uuid,
+) -> ServiceResult<PortalCase> {
+    own_case(conn, user_id, case_id, true).await
+}
+
 pub async fn list(
     conn: &mut PgConnection,
     user_id: Uuid,

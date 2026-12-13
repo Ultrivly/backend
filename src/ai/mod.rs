@@ -133,6 +133,137 @@ fn settings_from(row: Option<SettingsRow>) -> Settings {
     }
 }
 
+pub async fn delete_settings(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    actor: Actor,
+) -> ServiceResult<()> {
+    authz::require(conn, org_id, actor, Permission::OrganizationManage).await?;
+    sqlx::query("DELETE FROM ai_settings WHERE org_id = $1")
+        .bind(org_id)
+        .execute(conn)
+        .await?;
+    record(
+        conn,
+        org_id,
+        actor,
+        "ai.settings_deleted",
+        "organization",
+        org_id,
+        json!({}),
+    )
+    .await?;
+    Ok(())
+}
+
+pub async fn has_api_key(conn: &mut PgConnection, org_id: Uuid) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row.as_ref().and_then(|r| r.4.as_ref()).is_some())
+}
+
+pub async fn get_api_key(
+    conn: &mut PgConnection,
+    secrets: &Secrets,
+    org_id: Uuid,
+    actor: Actor,
+) -> ServiceResult<Option<String>> {
+    authz::require(conn, org_id, actor, Permission::OrganizationManage).await?;
+    let row = load(conn, org_id).await?;
+    let key = match row.as_ref().and_then(|r| r.4.as_ref()) {
+        Some(key) => Some(
+            String::from_utf8(secrets.decrypt(&key_context(org_id), key)?)
+                .map_err(anyhow::Error::from)?,
+        ),
+        None => None,
+    };
+    Ok(key)
+}
+
+pub async fn delete_api_key(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    actor: Actor,
+) -> ServiceResult<()> {
+    authz::require(conn, org_id, actor, Permission::OrganizationManage).await?;
+    sqlx::query(
+        "UPDATE ai_settings SET api_key_ciphertext = NULL WHERE org_id = $1",
+    )
+    .bind(org_id)
+    .execute(conn)
+    .await?;
+    record(
+        conn,
+        org_id,
+        actor,
+        "ai.api_key_deleted",
+        "organization",
+        org_id,
+        json!({}),
+    )
+    .await?;
+    Ok(())
+}
+
+pub async fn has_settings(conn: &mut PgConnection, org_id: Uuid) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row.is_some())
+}
+
+pub async fn has_feature(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    feature: &str,
+) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row
+        .as_ref()
+        .map(|r| r.0 && r.5.iter().any(|f| f == feature))
+        .unwrap_or(false))
+}
+
+pub async fn has_enabled_provider(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row.as_ref().map(|r| r.0).unwrap_or(false))
+}
+
+pub async fn has_enabled_provider_with_key(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row
+        .as_ref()
+        .map(|r| r.0 && r.4.is_some())
+        .unwrap_or(false))
+}
+
+pub async fn has_enabled_feature(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    feature: &str,
+) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row
+        .as_ref()
+        .map(|r| r.0 && r.5.iter().any(|f| f == feature))
+        .unwrap_or(false))
+}
+
+pub async fn has_enabled_feature_with_key(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    feature: &str,
+) -> ServiceResult<bool> {
+    let row = load(conn, org_id).await?;
+    Ok(row
+        .as_ref()
+        .map(|r| r.0 && r.4.is_some() && r.5.iter().any(|f| f == feature))
+        .unwrap_or(false))
+}
+
 pub async fn get_settings(
     conn: &mut PgConnection,
     org_id: Uuid,

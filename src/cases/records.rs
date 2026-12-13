@@ -247,6 +247,105 @@ pub struct NewCase {
     pub requester_unverified: bool,
 }
 
+pub async fn create_from_email(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    workspace_id: Uuid,
+    subject: String,
+    description: String,
+    requester_email: String,
+    requester_name: Option<String>,
+    cause: Cause,
+) -> ServiceResult<Case> {
+    let new = NewCase {
+        workspace_id,
+        subject,
+        description,
+        requester: Requester::Email {
+            email: requester_email,
+            name: requester_name,
+        },
+        status: None,
+        priority: None,
+        category: None,
+        tags: Vec::new(),
+        team_id: None,
+        assignee_user_id: None,
+        source_channel: Some("email".into()),
+        custom_fields: serde_json::Map::new(),
+        channel_id: None,
+        channel_thread_id: None,
+        requester_unverified: false,
+    };
+    create(conn, org_id, Actor::System, new, cause).await
+}
+
+pub async fn create_from_chat(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    workspace_id: Uuid,
+    subject: String,
+    description: String,
+    requester_email: String,
+    requester_name: Option<String>,
+    cause: Cause,
+) -> ServiceResult<Case> {
+    let new = NewCase {
+        workspace_id,
+        subject,
+        description,
+        requester: Requester::Email {
+            email: requester_email,
+            name: requester_name,
+        },
+        status: None,
+        priority: None,
+        category: None,
+        tags: Vec::new(),
+        team_id: None,
+        assignee_user_id: None,
+        source_channel: Some("chat".into()),
+        custom_fields: serde_json::Map::new(),
+        channel_id: None,
+        channel_thread_id: None,
+        requester_unverified: false,
+    };
+    create(conn, org_id, Actor::System, new, cause).await
+}
+
+pub async fn create_from_api(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    workspace_id: Uuid,
+    subject: String,
+    description: String,
+    requester_email: String,
+    requester_name: Option<String>,
+    cause: Cause,
+) -> ServiceResult<Case> {
+    let new = NewCase {
+        workspace_id,
+        subject,
+        description,
+        requester: Requester::Email {
+            email: requester_email,
+            name: requester_name,
+        },
+        status: None,
+        priority: None,
+        category: None,
+        tags: Vec::new(),
+        team_id: None,
+        assignee_user_id: None,
+        source_channel: Some("api".into()),
+        custom_fields: serde_json::Map::new(),
+        channel_id: None,
+        channel_thread_id: None,
+        requester_unverified: false,
+    };
+    create(conn, org_id, Actor::System, new, cause).await
+}
+
 pub async fn create(
     conn: &mut PgConnection,
     org_id: Uuid,
