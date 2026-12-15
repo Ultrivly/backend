@@ -141,7 +141,7 @@ pub async fn delete_settings(
     authz::require(conn, org_id, actor, Permission::OrganizationManage).await?;
     sqlx::query("DELETE FROM ai_settings WHERE org_id = $1")
         .bind(org_id)
-        .execute(conn)
+        .execute(&mut *conn)
         .await?;
     record(
         conn,
@@ -189,7 +189,7 @@ pub async fn delete_api_key(
         "UPDATE ai_settings SET api_key_ciphertext = NULL WHERE org_id = $1",
     )
     .bind(org_id)
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
     record(
         conn,

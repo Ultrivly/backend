@@ -184,7 +184,9 @@ enum MailAction {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let _ = dotenvy::dotenv();
+    if dotenvy::dotenv().is_err() {
+        let _ = dotenvy::from_path("backend/.env");
+    }
     init_tracing();
 
     match run(Cli::parse()).await {
