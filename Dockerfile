@@ -28,5 +28,5 @@ ENV ULTRIVLY_BIND=0.0.0.0:8080 \
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["ultrivly", "probe"]
-ENTRYPOINT ["ultrivly"]
+ENTRYPOINT ["/bin/sh", "-c", "case \"$1\" in serve|worker) ultrivly migrate || exit ;; esac; exec ultrivly \"$@\"", "--"]
 CMD ["serve"]
